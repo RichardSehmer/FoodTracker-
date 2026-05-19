@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Celiac Tracker">
+<meta name="theme-color" content="#1a2e1a">
+<title>Celiac Receipt Tracker</title>
+
+<link rel="apple-touch-icon" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='40' fill='%231a2e1a'/><text x='50%25' y='52%25' font-size='90' text-anchor='middle' dominant-baseline='middle' fill='%23d4a574'>GF</text></svg>">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { overscroll-behavior: none; }
+  :root {
+    --bg-1: #0f1810;
+    --bg-2: #1a2e1a;
+    --bg-card: #1f2a1f;
+    --bg-card-2: #243024;
+    --ink: #f4ecd8;
+    --ink-dim: #a8a293;
+    --ink-muted: #6b6857;
+    --gold: #d4a574;
+    --gold-bright: #e8c294;
+    --green: #7ba05b;
+    --rust: #c87456;
+    --line: #2d3a2d;
+    --line-bright: #3d4a3d;
+    --shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  body {
+    font-family: 'Georgia', 'Iowan Old Style', serif;
+    background: var(--bg-1);
+    color: var(--ink);
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background-image:
+      radial-gradient(circle at 20% 0%, rgba(212,165,116,0.06) 0%, transparent 50%),
+      radial-gradient(circle at 80% 100%, rgba(123,160,91,0.04) 0%, transparent 50%);
+    background-attachment: fixed;
+  }
+
+  header {
+    padding: 20px 20px 16px;
+    border-bottom: 1px solid var(--line);
+    position: relative;
+  }
+  header::after {
+    content: '';
+    position: absolute;
+    left: 20px; right: 20px; bottom: -1px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    opacity: 0.4;
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand-mark {
+    font-family: 'Georgia', serif;
+    font-style: italic;
+    font-size: 26px;
+    color: var(--gold);
+    letter-spacing: -0.02em;
+  }
+  .brand-mark::before { content: '— '; color: var(--ink-muted); }
+  .brand-mark::after { content: ' —'; color: var(--ink-muted); }
+  .brand h1 {
+    font-size: 22px;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    font-variant: small-caps;
+  }
+  .subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--ink-dim);
+    font-style: italic;
+    letter-spacing: 0.02em;
+  }
+  .store-tag {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 3px 8px;
+    background: rgba(212,165,116,0.1);
+    border: 1px solid rgba(212,165,116,0.3);
+    border-radius: 2px;
+    font-size: 10px;
+    color: var(--gold);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-style: normal;
+  }
+
+  main { padding: 18px 16px 120px; max-width: 720px; margin: 0 auto; }
+
+  .panel {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .panel-head {
+    padding: 12px 16px;
+    background: linear-gradient(180deg, var(--bg-card-2), var(--bg-card));
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-head h2 {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  .panel-body { padding: 16px; }
+
+  .tally {
+    background: linear-gradient(135deg, #1f2a1f 0%, #283428 100%);
+    border: 1px solid var(--gold);
+    border-radius: 4px;
+    padding: 22px 20px;
+    margin-bottom: 18px;
+    position: relative;
+    overflow: hidden;
+  }
+  .tally::before {
+    content: '';
+    position: absolute;
+    top: 6px; left: 6px; right: 6px; bottom: 6px;
+    border: 1px solid rgba(212,165,116,0.25);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+  .tally-label {
+    font-size: 11px;
+    color: var(--ink-dim);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .tally-value {
+    text-align: center;
+    font-size: 44px;
+    font-weight: 400;
+    color: var(--gold-bright);
+    font-family: 'Georgia', serif;
+    letter-spacing: -0.02em;
+    text-shadow: 0 2px 8px rgba(212,165,116,0.2);
+  }
+  .tally-meta {
+    margin-top: 6px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-dim);
+    font-style: italic;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 18px;
+    border: 1px solid var(--line-bright);
+    background: var(--bg-card-2);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.15s ease;
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    font-weight: 500;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: linear-gradient(180deg, var(--gold) 0%, #b8895a 100%);
+    color: var(--bg-1);
+    border-color: var(--gold);
+    font-weight: 600;
+  }
+  .btn-primary:active { background: linear-gradient(180deg, #b8895a 0%, var(--gold) 100%); }
+  .btn-ghost { background: transparent; border-color: var(--line-bright); }
+  .btn-danger { color: var(--rust); border-color: rgba(200,116,86,0.35); }
+  .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .camera-zone {
+    display: block;
+    padding: 28px 20px;
+    text-align: center;
+    border: 2px dashed var(--line-bright);
+    border-radius: 4px;
+    background: rgba(212,165,116,0.03);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .camera-zone:active {
+    background: rgba(212,165,116,0.08);
+    border-color: var(--gold);
+  }
+  .camera-icon { font-size: 36px; color: var(--gold); margin-bottom: 8px; display: block; }
+  .camera-zone-text { font-size: 15px; color: var(--ink); font-style: italic; }
+  .camera-zone-hint { margin-top: 4px; font-size: 12px; color: var(--ink-dim); letter-spacing: 0.05em; }
+  input[type="file"] { display: none; }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  .tab {
+    flex: 1; padding: 12px 8px; text-align: center;
+    background: transparent; border: none;
+    color: var(--ink-dim);
+    font-family: inherit; font-size: 12px;
+    letter-spacing: 0.12em; text-transform: uppercase;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+  .item { padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--bg-card); }
+  .item:last-child { border-bottom: none; }
+  .item-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+  .item-name { font-size: 15px; color: var(--ink); flex: 1; line-height: 1.3; }
+  .item-actions { display: flex; gap: 4px; align-items: center; }
+  .item-icon-btn {
+    background: transparent; border: none;
+    color: var(--ink-dim);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 4px 6px;
+    line-height: 1;
+    opacity: 0.7;
+  }
+  .item-icon-btn:active { opacity: 1; }
+  .item-icon-btn.delete { color: var(--rust); }
+  .item-prices {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+    font-size: 12px; color: var(--ink-dim);
+  }
+  .item-prices > div { display: flex; flex-direction: column; gap: 2px; }
+  .item-prices .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-muted); }
+  .item-prices .val { font-size: 14px; color: var(--ink); font-family: 'Georgia', serif; }
+  .item-prices .val.diff { color: var(--green); font-weight: 600; }
+
+  .receipts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding: 14px; }
+  .receipt-tile {
+    aspect-ratio: 3/4;
+    background: var(--bg-1);
+    border: 1px solid var(--line-bright);
+    border-radius: 3px;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.15s;
+  }
+  .receipt-tile:active { transform: scale(0.97); }
+  .receipt-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .receipt-tile-meta {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    background: linear-gradient(180deg, transparent, rgba(0,0,0,0.85));
+    color: var(--ink);
+    padding: 16px 8px 6px;
+    font-size: 10px;
+    letter-spacing: 0.05em;
+  }
+  .receipt-tile-meta .date { color: var(--gold); font-weight: 600; }
+  .receipt-tile-meta .items { color: var(--ink-dim); font-style: italic; font-size: 9px; }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--ink-dim); font-style: italic; font-size: 14px; }
+  .empty-state-icon { font-size: 32px; color: var(--ink-muted); margin-bottom: 10px; display: block; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 100;
+    animation: fadeIn 0.2s;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal {
+    background: var(--bg-card);
+    border: 1px solid var(--line-bright);
+    border-bottom: none;
+    border-radius: 8px 8px 0 0;
+    width: 100%; max-width: 600px; max-height: 92vh;
+    overflow-y: auto;
+    padding: 20px 18px calc(20px + env(safe-area-inset-bottom));
+    animation: slideUp 0.25s ease-out;
+  }
+  .modal h3 {
+    font-size: 13px; color: var(--gold);
+    letter-spacing: 0.15em; text-transform: uppercase;
+    margin-bottom: 14px; text-align: center;
+  }
+  .modal h3::before, .modal h3::after { content: ' · '; color: var(--ink-muted); }
+
+  .lightbox {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.95);
+    z-index: 200;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: env(safe-area-inset-top) 10px env(safe-area-inset-bottom);
+  }
+  .lightbox img { max-width: 100%; max-height: 78vh; object-fit: contain; border-radius: 3px; }
+  .lightbox-bar {
+    width: 100%; max-width: 600px;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 4px;
+    color: var(--gold); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .lightbox-close {
+    background: transparent; border: 1px solid var(--gold);
+    color: var(--gold);
+    padding: 6px 14px; border-radius: 3px;
+    font-family: inherit; font-size: 11px; letter-spacing: 0.15em;
+    cursor: pointer;
+  }
+  .lightbox-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: block; font-size: 11px; color: var(--ink-dim);
+    letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 6px;
+  }
+  .field input, .field textarea {
+    width: 100%;
+    background: var(--bg-1);
+    border: 1px solid var(--line-bright);
+    color: var(--ink);
+    padding: 12px 14px;
+    font-size: 16px;
+    font-family: 'Georgia', serif;
+    border-radius: 3px;
+    -webkit-appearance: none; appearance: none;
+  }
+  .field input:focus, .field textarea:focus { outline: none; border-color: var(--gold); }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .status {
+    margin: 10px 0; padding: 12px 14px; border-radius: 3px;
+    font-size: 13px; text-align: center; font-style: italic;
+  }
+  .status-info { background: rgba(212,165,116,0.08); color: var(--gold); border: 1px solid rgba(212,165,116,0.2); }
+  .status-err { background: rgba(200,116,86,0.1); color: var(--rust); border: 1px solid rgba(200,116,86,0.3); }
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid rgba(212,165,116,0.2);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    vertical-align: middle; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .review-item {
+    background: var(--bg-1);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 12px;
+    margin-bottom: 10px;
+  }
+  .review-item .field { margin-bottom: 8px; }
+  .review-item .field:last-child { margin-bottom: 0; }
+  .review-item-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .review-item-head .num {
+    font-size: 11px; color: var(--gold);
+    letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  .gf-toggle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-dim); }
+  .gf-toggle input { width: auto; }
+
+  .receipt-preview {
+    text-align: center;
+    margin-bottom: 14px;
+    padding: 10px;
+    background: var(--bg-1);
+    border-radius: 3px;
+    border: 1px solid var(--line);
+  }
+  .receipt-preview img { max-width: 100%; max-height: 200px; border-radius: 2px; }
+
+  footer {
+    text-align: center; padding: 16px;
+    font-size: 11px; color: var(--ink-muted);
+    font-style: italic; letter-spacing: 0.05em;
+  }
+
+  .divider { height: 1px; background: linear-gradient(90deg, transparent, var(--line-bright), transparent); margin: 16px 0; }
+  .ornament { text-align: center; color: var(--ink-muted); font-size: 14px; letter-spacing: 0.5em; margin: 8px 0; }
+
+  .api-key-warn {
+    background: rgba(200,116,86,0.08);
+    border: 1px solid rgba(200,116,86,0.25);
+    padding: 12px 14px;
+    border-radius: 3px;
+    font-size: 13px;
+    color: var(--rust);
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  .small-note {
+    font-size: 11px; color: var(--ink-muted);
+    font-style: italic; line-height: 1.5; margin-top: 8px;
+  }
+
+  .storage-info {
+    background: var(--bg-1);
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: var(--ink-dim);
+    margin-top: 12px;
+    text-align: center;
+  }
+  .storage-info .num { color: var(--gold); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="brand-mark">GF</span>
+    <h1>Celiac Ledger</h1>
+  </div>
+  <p class="subtitle">A keepsake of every premium paid for safe bread.</p>
+  <span class="store-tag">Save-On-Foods · Vancouver pricing</span>
+</header>
+
+<main>
+
+  <div class="tally">
+    <div class="tally-label">Total Deductible Premium</div>
+    <div class="tally-value" id="tally-value">$0.00</div>
+    <div class="tally-meta" id="tally-meta">— no items recorded yet —</div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head"><h2>Add a Receipt</h2></div>
+    <div class="panel-body">
+      <label class="camera-zone" for="file-input">
+        <span class="camera-icon">📷</span>
+        <div class="camera-zone-text">Tap to photograph or upload</div>
+        <div class="camera-zone-hint">JPEG · PNG · HEIC</div>
+      </label>
+      <input type="file" id="file-input" accept="image/*" capture="environment">
+      <div id="capture-status"></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="items">Items</button>
+    <button class="tab" data-tab="receipts">Receipts</button>
+  </div>
+
+  <div id="view-items">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Recorded Items</h2>
+        <span id="item-count" style="font-size:11px;color:var(--ink-dim);letter-spacing:0.1em;"></span>
+      </div>
+      <div id="items-list"></div>
+    </div>
+  </div>
+
+  <div id="view-receipts" style="display:none;">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Photographed Receipts</h2>
+        <span id="receipt-count" style="font-size:11px;color:var(--ink-dim);letter-spacing:0.1em;"></span>
+      </div>
+      <div id="receipts-list"></div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" id="btn-export">⬇ Export Excel</button>
+    <button class="btn btn-ghost" id="btn-settings">⚙ Settings</button>
+  </div>
+
+  <div class="divider"></div>
+  <div class="ornament">❦  ✦  ❦</div>
+
+  <button class="btn btn-ghost" id="btn-add-manual" style="margin-top:8px;">+ Add Item Manually</button>
+  <button class="btn btn-danger btn-ghost" id="btn-clear" style="margin-top:10px;">⨯ Clear All Data</button>
+
+  <div class="storage-info" id="storage-info"></div>
+
+</main>
+
+<footer>
+  Designed for Canadian families navigating the celiac premium.<br>
+  Conventional prices benchmarked against Save-On-Foods, Vancouver.
+</footer>
+
+<div class="modal-backdrop" id="review-modal" style="display:none;">
+  <div class="modal">
+    <h3>Review Detected Items</h3>
+    <div id="review-preview" class="receipt-preview" style="display:none;"></div>
+    <p style="font-size:12px;color:var(--ink-dim);text-align:center;margin-bottom:14px;font-style:italic;">
+      Conventional prices estimated at Save-On-Foods (Vancouver) on the receipt date.
+    </p>
+    <div id="review-list"></div>
+    <div class="btn-row" style="margin-top:14px;">
+      <button class="btn btn-ghost" id="btn-cancel-review">Cancel</button>
+      <button class="btn btn-primary" id="btn-save-review">Save All</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="manual-modal" style="display:none;">
+  <div class="modal">
+    <h3>Add Item</h3>
+    <div class="field">
+      <label>Item Description</label>
+      <input type="text" id="m-name" placeholder="e.g. GF Sourdough Loaf, 500g">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Amount Paid (GF)</label>
+        <input type="number" inputmode="decimal" step="0.01" id="m-paid" placeholder="0.00">
+      </div>
+      <div class="field">
+        <label>Save-On Equivalent</label>
+        <input type="number" inputmode="decimal" step="0.01" id="m-conv" placeholder="0.00">
+      </div>
+    </div>
+    <div class="btn-row" style="margin-top:8px;">
+      <button class="btn btn-ghost" id="btn-cancel-manual">Cancel</button>
+      <button class="btn btn-primary" id="btn-save-manual">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="settings-modal" style="display:none;">
+  <div class="modal">
+    <h3>Settings</h3>
+    <div class="api-key-warn">
+      <strong>Anthropic API Key required for OCR.</strong><br>
+      Stored only on this device. Sent only to Anthropic's API.
+    </div>
+    <div class="field">
+      <label>Anthropic API Key</label>
+      <input type="password" id="s-apikey" placeholder="sk-ant-...">
+    </div>
+    <p class="small-note">
+      The app uses Claude's vision to read receipts and estimate Save-On-Foods Vancouver conventional prices at the receipt date. Manual entry works without a key.
+    </p>
+    <div class="btn-row" style="margin-top:14px;">
+      <button class="btn btn-ghost" id="btn-cancel-settings">Cancel</button>
+      <button class="btn btn-primary" id="btn-save-settings">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" style="display:none;">
+  <div class="lightbox-bar">
+    <span id="lightbox-info"></span>
+    <button class="lightbox-close" id="lightbox-close">CLOSE</button>
+  </div>
+  <img id="lightbox-img" src="" alt="Receipt">
+  <div class="lightbox-actions">
+    <button class="btn btn-danger" id="lightbox-delete" style="width:auto;padding:10px 18px;">⨯ Delete Receipt</button>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY  = 'celiac_ledger_items_v2';
+const RECEIPTS_KEY = 'celiac_ledger_receipts_v1';
+const APIKEY_KEY   = 'celiac_ledger_apikey_v1';
+const DB_NAME      = 'celiac_ledger_db';
+const DB_STORE     = 'receipts';
+
+let items = [];
+let receipts = [];
+let pendingReview = null;
+let db = null;
+
+function openDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(DB_STORE)) {
+        d.createObjectStore(DB_STORE, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function putReceiptBlob(id, blob) {
+  if (!db) db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).put({ id, blob });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function getReceiptBlob(id) {
+  if (!db) db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readonly');
+    const req = tx.objectStore(DB_STORE).get(id);
+    req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function deleteReceiptBlob(id) {
+  if (!db) db = await openDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, 'readwrite');
+    tx.objectStore(DB_STORE).delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function load() {
+  try { items = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { items = []; }
+  try { receipts = JSON.parse(localStorage.getItem(RECEIPTS_KEY) || '[]'); } catch { receipts = []; }
+}
+function saveItems() { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+function saveReceipts() { localStorage.setItem(RECEIPTS_KEY, JSON.stringify(receipts)); }
+function getApiKey() { return localStorage.getItem(APIKEY_KEY) || ''; }
+function setApiKey(k) { if (k) localStorage.setItem(APIKEY_KEY, k); else localStorage.removeItem(APIKEY_KEY); }
+
+function fmt(n) { return '$' + (Number(n) || 0).toFixed(2); }
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function render() {
+  const total = items.reduce((s, it) => s + (Number(it.diff) || 0), 0);
+  document.getElementById('tally-value').textContent = fmt(total);
+  document.getElementById('tally-meta').textContent = items.length
+    ? `across ${items.length} item${items.length === 1 ? '' : 's'} recorded`
+    : '— no items recorded yet —';
+
+  document.getElementById('item-count').textContent = items.length ? `${items.length} item${items.length === 1 ? '' : 's'}` : '';
+  document.getElementById('receipt-count').textContent = receipts.length ? `${receipts.length} receipt${receipts.length === 1 ? '' : 's'}` : '';
+
+  const list = document.getElementById('items-list');
+  if (items.length === 0) {
+    list.innerHTML = `<div class="empty-state">
+      <span class="empty-state-icon">∅</span>
+      <div>Your ledger is empty.</div>
+      <div style="margin-top:4px;font-size:12px;">Photograph a receipt to begin.</div>
+    </div>`;
+  } else {
+    list.innerHTML = items.slice().reverse().map((it, idx) => {
+      const realIdx = items.length - 1 - idx;
+      const dateStr = it.date ? new Date(it.date).toLocaleDateString('en-CA') : '';
+      return `
+        <div class="item">
+          <div class="item-top">
+            <div class="item-name">
+              ${escapeHtml(it.name)}
+              ${dateStr ? `<div style="font-size:10px;color:var(--ink-muted);letter-spacing:0.08em;margin-top:3px;">${dateStr}</div>` : ''}
+            </div>
+            <div class="item-actions">
+              ${it.receiptId ? `<button class="item-icon-btn" data-receipt="${it.receiptId}" aria-label="View receipt">📷</button>` : ''}
+              <button class="item-icon-btn delete" data-idx="${realIdx}" aria-label="Delete">✕</button>
+            </div>
+          </div>
+          <div class="item-prices">
+            <div><span class="lbl">Paid</span><span class="val">${fmt(it.paid)}</span></div>
+            <div><span class="lbl">Save-On Equiv.</span><span class="val">${fmt(it.conv)}</span></div>
+            <div><span class="lbl">Difference</span><span class="val diff">${fmt(it.diff)}</span></div>
+          </div>
+        </div>`;
+    }).join('');
+
+    list.querySelectorAll('.item-icon-btn.delete').forEach(b => {
+      b.addEventListener('click', () => {
+        const i = Number(b.dataset.idx);
+        if (confirm('Remove this item?')) { items.splice(i, 1); saveItems(); render(); }
+      });
+    });
+    list.querySelectorAll('.item-icon-btn[data-receipt]').forEach(b => {
+      b.addEventListener('click', () => openLightbox(b.dataset.receipt));
+    });
+  }
+
+  const rg = document.getElementById('receipts-list');
+  if (receipts.length === 0) {
+    rg.innerHTML = `<div class="empty-state">
+      <span class="empty-state-icon">▢</span>
+      <div>No receipts saved yet.</div>
+    </div>`;
+  } else {
+    rg.innerHTML = '<div class="receipts-grid">' + receipts.slice().reverse().map(r => {
+      const dateStr = new Date(r.capturedAt).toLocaleDateString('en-CA');
+      return `
+        <div class="receipt-tile" data-receipt="${r.id}">
+          <img src="${r.thumb || ''}" alt="Receipt ${dateStr}" loading="lazy">
+          <div class="receipt-tile-meta">
+            <div class="date">${dateStr}</div>
+            <div class="items">${r.itemCount} item${r.itemCount === 1 ? '' : 's'}</div>
+          </div>
+        </div>`;
+    }).join('') + '</div>';
+
+    rg.querySelectorAll('.receipt-tile').forEach(t => {
+      t.addEventListener('click', () => openLightbox(t.dataset.receipt));
+    });
+  }
+
+  updateStorageInfo();
+}
+
+function updateStorageInfo() {
+  const el = document.getElementById('storage-info');
+  if (navigator.storage && navigator.storage.estimate) {
+    navigator.storage.estimate().then(est => {
+      const usedMB = ((est.usage || 0) / 1024 / 1024).toFixed(1);
+      const quotaMB = ((est.quota || 0) / 1024 / 1024).toFixed(0);
+      el.innerHTML = `Storage used: <span class="num">${usedMB} MB</span> of ~<span class="num">${quotaMB} MB</span> available · ${receipts.length} receipt${receipts.length === 1 ? '' : 's'}`;
+    }).catch(() => el.textContent = `${receipts.length} receipt${receipts.length === 1 ? '' : 's'} stored on this device`);
+  } else {
+    el.textContent = `${receipts.length} receipt${receipts.length === 1 ? '' : 's'} stored on this device`;
+  }
+}
+
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('view-items').style.display = t.dataset.tab === 'items' ? '' : 'none';
+    document.getElementById('view-receipts').style.display = t.dataset.tab === 'receipts' ? '' : 'none';
+  });
+});
+
+function setStatus(msg, kind) {
+  const el = document.getElementById('capture-status');
+  if (!msg) { el.innerHTML = ''; return; }
+  const cls = kind === 'err' ? 'status-err' : 'status-info';
+  const spin = kind === 'loading' ? '<span class="spinner"></span>' : '';
+  el.innerHTML = `<div class="status ${cls}">${spin}${msg}</div>`;
+}
+
+async function imageToCanvas(file, maxDim) {
+  const dataUrl = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error('Could not read file'));
+    r.readAsDataURL(file);
+  });
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = () => reject(new Error('Could not decode image'));
+    i.src = dataUrl;
+  });
+  const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+  const w = Math.round(img.width * ratio);
+  const h = Math.round(img.height * ratio);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+  return canvas;
+}
+
+function canvasToBlob(canvas, type, quality) {
+  return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+}
+
+async function prepareReceiptImages(file) {
+  const fullCanvas = await imageToCanvas(file, 1600);
+  const fullBlob = await canvasToBlob(fullCanvas, 'image/jpeg', 0.85);
+
+  const thumbCanvas = await imageToCanvas(file, 300);
+  const thumbBlob = await canvasToBlob(thumbCanvas, 'image/jpeg', 0.7);
+  const thumbDataUrl = await new Promise((resolve) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.readAsDataURL(thumbBlob);
+  });
+
+  const ocrBase64 = await new Promise((resolve) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const s = r.result;
+      resolve(s.slice(s.indexOf(',') + 1));
+    };
+    r.readAsDataURL(fullBlob);
+  });
+
+  return { fullBlob, thumbDataUrl, ocrBase64, ocrMediaType: 'image/jpeg' };
+}
+
+document.getElementById('file-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const apiKey = getApiKey();
+  if (!apiKey) {
+    setStatus('Add your Anthropic API key in Settings first, or use manual entry.', 'err');
+    e.target.value = '';
+    return;
+  }
+
+  setStatus('Processing image…', 'loading');
+  let prepared;
+  try { prepared = await prepareReceiptImages(file); }
+  catch (err) {
+    setStatus('Error processing image: ' + err.message, 'err');
+    e.target.value = '';
+    return;
+  }
+
+  setStatus('Reading receipt…', 'loading');
+  try {
+    const parsed = await callClaudeVision(prepared.ocrBase64, prepared.ocrMediaType, apiKey);
+    setStatus('');
+    if (!parsed.items || parsed.items.length === 0) {
+      if (confirm('No gluten-free items detected on this receipt. Save the photo anyway?')) {
+        await saveReceiptOnly(prepared);
+        setStatus('Receipt saved (no items detected).', 'info');
+      }
+    } else {
+      pendingReview = {
+        items: parsed.items,
+        receiptDate: parsed.receiptDate || null,
+        thumbDataUrl: prepared.thumbDataUrl,
+        fullBlob: prepared.fullBlob
+      };
+      openReviewModal();
+    }
+  } catch (err) {
+    console.error(err);
+    setStatus('Error: ' + (err.message || 'Could not read receipt.'), 'err');
+  }
+  e.target.value = '';
+});
+
+async function saveReceiptOnly(prepared) {
+  const id = 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  await putReceiptBlob(id, prepared.fullBlob);
+  receipts.push({
+    id,
+    capturedAt: new Date().toISOString(),
+    itemCount: 0,
+    thumb: prepared.thumbDataUrl
+  });
+  saveReceipts();
+  render();
+}
+
+async function callClaudeVision(base64, mediaType, apiKey) {
+  const prompt = `You are analyzing a Canadian grocery receipt for a person with celiac disease who shops in Vancouver, BC. The goal is to compute the medical-expense premium they paid for gluten-free (GF) items versus what the conventional equivalent would cost at SAVE-ON-FOODS in Vancouver, BC on or near the date of the receipt.
+
+FIRST: Identify the receipt date if visible (look for date stamps, transaction dates). Return it in YYYY-MM-DD format if found.
+
+THEN: Identify every item on the receipt that is gluten-free (GF) or specifically marketed as a celiac/gluten-free product. Common signals: "GF", "Gluten Free", "G/F", brands like Udi's, Schar, Glutino, O'Doughs, Little Northern Bakehouse, GoGo Quinoa, Promise, Kinnikinnick, Bob's Red Mill GF, Maxwell's, Compliments Free From, PC Free From, etc., or specialty items like rice pasta, almond flour, GF bread, GF crackers, GF flour blends, GF baking mix, GF cereal, GF pizza crust, GF cookies, etc.
+
+For each gluten-free item, estimate the typical retail price at SAVE-ON-FOODS in Vancouver, BC of an equivalent CONVENTIONAL (gluten-containing) version of that product on the receipt date (or current date if no receipt date is visible). Match by:
+- Same product category (bread → bread, pasta → pasta, flour → flour)
+- Similar size/weight
+- Save-On-Foods' typical conventional offerings: Compliments brand (their store brand), Wonder Bread, Dempster's, Catelli, Barilla, Robin Hood, Five Roses, Quaker, General Mills, Kellogg's, etc. — NOT premium artisan or organic versions unless the GF item is itself premium/organic.
+- Use Save-On-Foods regular shelf prices in Vancouver, BC (not sale prices, not Costco, not Whole Foods).
+
+Skip items that are naturally gluten-free and have no celiac premium (plain fresh produce, plain meat, plain dairy, eggs, plain rice, plain beans) UNLESS they're specifically labeled as a certified-GF specialty product with a price premium.
+
+Return ONLY a valid JSON object (no prose, no markdown fences) with this exact structure:
+{
+  "receiptDate": "YYYY-MM-DD" or null,
+  "items": [
+    {
+      "name": "item description from receipt, cleaned up",
+      "paid": numeric price actually paid (CAD),
+      "conv": estimated Save-On-Foods Vancouver conventional equivalent price (CAD) on receipt date,
+      "convBasis": "brief note on what conventional item you're comparing to, e.g. 'Wonder Classic White Bread 675g at Save-On-Foods'",
+      "confidence": "high" | "medium" | "low"
+    }
+  ]
+}
+
+If no GF items are found, return {"receiptDate": "YYYY-MM-DD" or null, "items": []}.`;
+
+  const body = {
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 3000,
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'image', source: { type: 'base64', media_type: mediaType, data: base64 } },
+        { type: 'text', text: prompt }
+      ]
+    }]
+  };
+
+  const resp = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true'
+    },
+    body: JSON.stringify(body)
+  });
+
+  if (!resp.ok) {
+    const txt = await resp.text();
+    let msg = 'API error (' + resp.status + ')';
+    try {
+      const j = JSON.parse(txt);
+      if (j.error && j.error.message) msg = j.error.message;
+    } catch {}
+    throw new Error(msg);
+  }
+  const data = await resp.json();
+  const text = (data.content || []).map(c => c.text || '').join('\n').trim();
+  const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  const obj = JSON.parse(cleaned);
+
+  const arr = Array.isArray(obj.items) ? obj.items : [];
+  return {
+    receiptDate: obj.receiptDate || null,
+    items: arr.map(o => ({
+      name: String(o.name || '').trim() || 'Unnamed item',
+      paid: Number(o.paid) || 0,
+      conv: Number(o.conv) || 0,
+      convBasis: String(o.convBasis || '').trim(),
+      confidence: o.confidence || 'medium'
+    })).filter(o => o.paid > 0)
+  };
+}
+
+function openReviewModal() {
+  const preview = document.getElementById('review-preview');
+  preview.innerHTML = `<img src="${pendingReview.thumbDataUrl}" alt="Receipt preview">`;
+  preview.style.display = '';
+
+  const list = document.getElementById('review-list');
+  list.innerHTML = pendingReview.items.map((it, i) => `
+    <div class="review-item">
+      <div class="review-item-head">
+        <span class="num">Item ${i + 1} · ${it.confidence}</span>
+        <label class="gf-toggle">
+          <input type="checkbox" data-i="${i}" class="r-include" ${it.confidence === 'low' ? '' : 'checked'}>
+          Include
+        </label>
+      </div>
+      <div class="field">
+        <label>Description</label>
+        <input type="text" data-i="${i}" class="r-name" value="${escapeHtml(it.name)}">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Paid (GF)</label>
+          <input type="number" inputmode="decimal" step="0.01" data-i="${i}" class="r-paid" value="${it.paid.toFixed(2)}">
+        </div>
+        <div class="field">
+          <label>Save-On Equivalent</label>
+          <input type="number" inputmode="decimal" step="0.01" data-i="${i}" class="r-conv" value="${it.conv.toFixed(2)}">
+        </div>
+      </div>
+      ${it.convBasis ? `<div style="font-size:10px;color:var(--ink-muted);font-style:italic;margin-top:4px;">vs. ${escapeHtml(it.convBasis)}</div>` : ''}
+    </div>
+  `).join('');
+  document.getElementById('review-modal').style.display = 'flex';
+}
+
+function closeReviewModal() {
+  document.getElementById('review-modal').style.display = 'none';
+  pendingReview = null;
+}
+
+document.getElementById('btn-cancel-review').addEventListener('click', closeReviewModal);
+document.getElementById('btn-save-review').addEventListener('click', async () => {
+  if (!pendingReview) return;
+  const modal = document.getElementById('review-modal');
+  const includes = modal.querySelectorAll('.r-include');
+  const names = modal.querySelectorAll('.r-name');
+  const paids = modal.querySelectorAll('.r-paid');
+  const convs = modal.querySelectorAll('.r-conv');
+
+  const receiptId = 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  let savedReceipt = false;
+  try {
+    await putReceiptBlob(receiptId, pendingReview.fullBlob);
+    savedReceipt = true;
+  } catch (err) {
+    if (!confirm('Could not save receipt photo (storage may be full). Save items anyway?')) return;
+  }
+
+  const receiptDate = pendingReview.receiptDate || new Date().toISOString().slice(0, 10);
+  let added = 0;
+  for (let i = 0; i < includes.length; i++) {
+    if (!includes[i].checked) continue;
+    const paid = Number(paids[i].value) || 0;
+    const conv = Number(convs[i].value) || 0;
+    items.push({
+      name: names[i].value.trim() || 'Unnamed item',
+      paid, conv,
+      diff: Math.max(0, paid - conv),
+      date: receiptDate,
+      receiptId: savedReceipt ? receiptId : null
+    });
+    added++;
+  }
+
+  if (savedReceipt) {
+    receipts.push({
+      id: receiptId,
+      capturedAt: new Date().toISOString(),
+      receiptDate: receiptDate,
+      itemCount: added,
+      thumb: pendingReview.thumbDataUrl
+    });
+    saveReceipts();
+  }
+
+  saveItems();
+  closeReviewModal();
+  render();
+  if (added) setStatus(`Added ${added} item${added === 1 ? '' : 's'} and saved receipt photo.`, 'info');
+  setTimeout(() => setStatus(''), 3000);
+});
+
+document.getElementById('btn-add-manual').addEventListener('click', () => {
+  document.getElementById('m-name').value = '';
+  document.getElementById('m-paid').value = '';
+  document.getElementById('m-conv').value = '';
+  document.getElementById('manual-modal').style.display = 'flex';
+  setTimeout(() => document.getElementById('m-name').focus(), 100);
+});
+document.getElementById('btn-cancel-manual').addEventListener('click', () => {
+  document.getElementById('manual-modal').style.display = 'none';
+});
+document.getElementById('btn-save-manual').addEventListener('click', () => {
+  const name = document.getElementById('m-name').value.trim();
+  const paid = Number(document.getElementById('m-paid').value) || 0;
+  const conv = Number(document.getElementById('m-conv').value) || 0;
+  if (!name || paid <= 0) { alert('Please enter a description and amount paid.'); return; }
+  items.push({
+    name, paid, conv,
+    diff: Math.max(0, paid - conv),
+    date: new Date().toISOString().slice(0, 10),
+    receiptId: null
+  });
+  saveItems();
+  document.getElementById('manual-modal').style.display = 'none';
+  render();
+});
+
+document.getElementById('btn-settings').addEventListener('click', () => {
+  document.getElementById('s-apikey').value = getApiKey();
+  document.getElementById('settings-modal').style.display = 'flex';
+});
+document.getElementById('btn-cancel-settings').addEventListener('click', () => {
+  document.getElementById('settings-modal').style.display = 'none';
+});
+document.getElementById('btn-save-settings').addEventListener('click', () => {
+  const k = document.getElementById('s-apikey').value.trim();
+  setApiKey(k);
+  document.getElementById('settings-modal').style.display = 'none';
+  setStatus('Settings saved.', 'info');
+  setTimeout(() => setStatus(''), 2000);
+});
+
+let currentLightboxId = null;
+async function openLightbox(receiptId) {
+  currentLightboxId = receiptId;
+  const blob = await getReceiptBlob(receiptId);
+  if (!blob) { alert('Receipt image not found.'); return; }
+  const url = URL.createObjectURL(blob);
+  document.getElementById('lightbox-img').src = url;
+  const meta = receipts.find(r => r.id === receiptId);
+  if (meta) {
+    const dateStr = new Date(meta.capturedAt).toLocaleDateString('en-CA');
+    document.getElementById('lightbox-info').textContent = `Receipt · ${dateStr}`;
+  } else {
+    document.getElementById('lightbox-info').textContent = 'Receipt';
+  }
+  document.getElementById('lightbox').style.display = 'flex';
+}
+document.getElementById('lightbox-close').addEventListener('click', () => {
+  const img = document.getElementById('lightbox-img');
+  if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+  img.src = '';
+  document.getElementById('lightbox').style.display = 'none';
+  currentLightboxId = null;
+});
+document.getElementById('lightbox-delete').addEventListener('click', async () => {
+  if (!currentLightboxId) return;
+  const linkedItems = items.filter(it => it.receiptId === currentLightboxId).length;
+  const msg = linkedItems > 0
+    ? `This receipt photo is linked to ${linkedItems} item${linkedItems === 1 ? '' : 's'}. Delete the photo? (Items will be kept but lose their receipt link.)`
+    : 'Delete this receipt photo?';
+  if (!confirm(msg)) return;
+
+  await deleteReceiptBlob(currentLightboxId);
+  receipts = receipts.filter(r => r.id !== currentLightboxId);
+  items.forEach(it => { if (it.receiptId === currentLightboxId) it.receiptId = null; });
+  saveReceipts();
+  saveItems();
+  document.getElementById('lightbox-close').click();
+  render();
+});
+
+document.getElementById('btn-clear').addEventListener('click', async () => {
+  if (items.length === 0 && receipts.length === 0) return;
+  if (!confirm(`Permanently delete all ${items.length} item${items.length === 1 ? '' : 's'} and ${receipts.length} receipt photo${receipts.length === 1 ? '' : 's'}? This cannot be undone.`)) return;
+  for (const r of receipts) { try { await deleteReceiptBlob(r.id); } catch {} }
+  items = []; receipts = [];
+  saveItems(); saveReceipts();
+  render();
+});
+
+document.getElementById('btn-export').addEventListener('click', () => {
+  if (items.length === 0) { alert('No items to export. Add some items first.'); return; }
+  exportExcel();
+});
+
+function exportExcel() {
+  const wb = XLSX.utils.book_new();
+  const header = ['Date', 'Grocery Item Description', 'Amount Actually Paid', 'Save-On-Foods (Vancouver) Equivalent', 'Price Difference (Deductible)'];
+
+  const aoa = [
+    ['Celiac Medical Expense Ledger'],
+    ['Conventional prices benchmarked against Save-On-Foods, Vancouver, BC'],
+    ['Generated: ' + new Date().toLocaleDateString('en-CA')],
+    [],
+    header
+  ];
+
+  const firstDataRow = 6;
+  items.forEach(it => {
+    const rowIdx = aoa.length + 1;
+    aoa.push([
+      it.date || '',
+      it.name,
+      Number(it.paid) || 0,
+      Number(it.conv) || 0,
+      { f: `C${rowIdx}-D${rowIdx}` }
+    ]);
+  });
+
+  const totalsRow = aoa.length + 1;
+  const lastDataRow = totalsRow - 1;
+  aoa.push([
+    '', 'TOTAL DEDUCTIBLE',
+    { f: `SUM(C${firstDataRow}:C${lastDataRow})` },
+    { f: `SUM(D${firstDataRow}:D${lastDataRow})` },
+    { f: `SUM(E${firstDataRow}:E${lastDataRow})` }
+  ]);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!merges'] = [
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 4 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 4 } },
+    { s: { r: 2, c: 0 }, e: { r: 2, c: 4 } }
+  ];
+  ws['!cols'] = [
+    { wch: 12 }, { wch: 45 }, { wch: 16 }, { wch: 28 }, { wch: 22 }
+  ];
+
+  const currencyFmt = '"$"#,##0.00';
+  for (let r = firstDataRow - 1; r < totalsRow; r++) {
+    ['C', 'D', 'E'].forEach(col => {
+      const addr = col + (r + 1);
+      if (ws[addr]) {
+        ws[addr].z = currencyFmt;
+        if (!ws[addr].t) ws[addr].t = 'n';
+      }
+    });
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  XLSX.utils.book_append_sheet(wb, ws, 'Celiac Deduction');
+  XLSX.writeFile(wb, `Celiac-Medical-Expense-${today}.xlsx`);
+}
+
+(async function init() {
+  load();
+  try { db = await openDb(); } catch (e) { console.warn('IndexedDB unavailable:', e); }
+  render();
+  if (navigator.storage && navigator.storage.persist) {
+    try { await navigator.storage.persist(); } catch {}
+  }
+})();
+
+['review-modal', 'manual-modal', 'settings-modal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', (e) => {
+    if (e.target.id === id) document.getElementById(id).style.display = 'none';
+  });
+});
+</script>
+</body>
+</html>
